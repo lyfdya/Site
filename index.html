@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vloa.ru — жизнь в неделях</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['"Playfair Display"', 'Georgia', 'serif'],
+                        mono: ['"IBM Plex Mono"', 'monospace'],
+                    },
+                    colors: {
+                        paper: '#f4f2ee',
+                        ink: '#161614',
+                        muted: '#6b6a65',
+                        line: '#dedbd4',
+                        accent: '#c84b31',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f4f2ee;
+            color: #161614;
+        }
+        /* Сетка постера: 52 недели в строке */
+        .weeks-grid {
+            display: grid;
+            grid-template-columns: repeat(52, minmax(0, 1fr));
+            gap: 2px;
+        }
+        @media (min-width: 640px) {
+            .weeks-grid {
+                gap: 3px;
+            }
+        }
+        .week-dot {
+            aspect-ratio: 1 / 1;
+            border-radius: 1px;
+            transition: opacity 0.15s ease, transform 0.1s ease;
+        }
+        .week-dot:hover {
+            transform: scale(1.6);
+            z-index: 10;
+            position: relative;
+        }
+        input[type="date"] {
+            color-scheme: light;
+        }
+        .fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col selection:bg-ink selection:text-paper">
+
+    <!-- Верхняя строгая полоса -->
+    <header class="w-full border-b border-line px-4 sm:px-8 py-4">
+        <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <a href="#" onclick="resetView()" class="font-mono text-sm font-medium tracking-tight text-ink hover:opacity-70 transition-opacity shrink-0">
+                vloa.ru
+            </a>
+            <div class="flex items-center gap-2 sm:gap-4">
+                <span class="hidden md:inline font-mono text-xs text-muted">90 лет / 4 680 недель</span>
+                <button id="downloadImgBtn" onclick="downloadPoster()" class="hidden font-mono text-xs text-paper bg-ink border border-ink px-2.5 sm:px-3 py-1.5 hover:bg-accent hover:border-accent transition-colors whitespace-nowrap">
+                    <span class="hidden sm:inline">Сохранить картинку</span>
+                    <span class="sm:hidden">Сохранить</span>
+                </button>
+                <button id="shareBtn" onclick="copyStats()" class="hidden font-mono text-xs text-ink border border-ink px-2.5 sm:px-3 py-1.5 hover:bg-ink hover:text-paper transition-colors whitespace-nowrap">
+                    <span class="hidden sm:inline">Скопировать итоги</span>
+                    <span class="sm:hidden">Копировать</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow px-4 sm:px-8 py-12 sm:py-20">
+        <div class="max-w-5xl mx-auto">
+
+            <!-- Экран ввода даты -->
+            <section id="introSection" class="max-w-xl mx-auto fade-in">
+                <p class="font-mono text-xs uppercase tracking-widest text-muted mb-6">
+                    Календарь одной жизни
+                </p>
+
+                <h1 class="font-serif text-4xl sm:text-6xl font-medium tracking-tight leading-[1.08] text-ink mb-6">
+                    Жизнь, разложенная <br><span class="italic">по неделям.</span>
+                </h1>
+
+                <p class="text-base text-muted leading-relaxed mb-10">
+                    Один квадрат — это одна неделя. Вся человеческая жизнь от рождения до девяноста лет умещается на одном листе.
+                </p>
+
+                <div class="pt-8 border-t border-line">
+                    <label for="birthDate" class="block font-mono text-xs text-muted mb-3">
+                        Дата рождения
+                    </label>
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="date" id="birthDate" class="flex-grow px-4 py-3 bg-white border border-line text-ink font-mono text-sm focus:outline-none focus:border-ink transition-colors">
+                        <button onclick="calculateLife()" class="px-6 py-3 bg-ink text-paper font-sans text-sm font-medium hover:bg-accent transition-colors shrink-0">
+                            Построить сетку
+                        </button>
+                    </div>
+                    <p class="font-mono text-[11px] text-muted mt-4">
+                        Данные не отправляются на сервер и остаются только у вас в браузере.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Экран результатов -->
+            <section id="resultSection" class="hidden fade-in space-y-12">
+
+                <!-- Заголовок и кнопка сброса -->
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-8 border-b border-line">
+                    <div>
+                        <p class="font-mono text-xs uppercase tracking-widest text-accent mb-2" id="seasonBadge">Сезон жизни</p>
+                        <h2 class="font-sans text-4xl sm:text-5xl font-semibold tracking-tight tabular-nums text-ink" id="ageHeadline">0 лет</h2>
+                        <p class="font-mono text-xs text-muted mt-2" id="ageSubline">0 из 4 680 недель</p>
+                    </div>
+                    <button onclick="resetView()" class="self-start sm:self-auto font-mono text-xs text-muted hover:text-ink underline underline-offset-4 transition-colors">
+                        Изменить дату
+                    </button>
+                </div>
+
+                <!-- Таблица цифр (без карточек и рамок вокруг каждой) -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-8 pb-8 border-b border-line">
+                    <div>
+                        <div class="font-mono text-[11px] uppercase tracking-wider text-muted mb-1">Прожито</div>
+                        <div class="font-sans text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums text-ink" id="statWeeks">0</div>
+                        <div class="font-mono text-xs text-muted mt-1" id="statPercent">недель · 0%</div>
+                    </div>
+                    <div>
+                        <div class="font-mono text-[11px] uppercase tracking-wider text-muted mb-1">Во сне</div>
+                        <div class="font-sans text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums text-ink" id="statSleep">0</div>
+                        <div class="font-mono text-xs text-muted mt-1">лет (~8 ч/сутки)</div>
+                    </div>
+                    <div>
+                        <div class="font-mono text-[11px] uppercase tracking-wider text-muted mb-1">Моргнул(а)</div>
+                        <div class="font-sans text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums text-ink" id="statBlinks">0</div>
+                        <div class="font-mono text-xs text-muted mt-1">раз примерно</div>
+                    </div>
+                    <div>
+                        <div class="font-mono text-[11px] uppercase tracking-wider text-muted mb-1">До юбилея</div>
+                        <div class="font-sans text-3xl sm:text-4xl font-semibold tracking-tight tabular-nums text-ink" id="statJubilee">0</div>
+                        <div class="font-mono text-xs text-accent mt-1" id="statJubileeLabel">дней</div>
+                    </div>
+                </div>
+
+                <!-- Короткая строка с сердцем и цитатой -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                    <p class="font-serif italic text-lg text-ink/90 max-w-2xl" id="lifeQuote"></p>
+                    <div class="font-mono text-xs text-muted shrink-0">
+                        Сердце: <span class="text-ink font-medium" id="statHeart">0</span> ударов
+                    </div>
+                </div>
+
+                <!-- Постер-сетка -->
+                <div class="bg-white border border-line p-4 sm:p-8 shadow-sm">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-line">
+                        <div class="font-mono text-xs text-muted" id="weekHoverInfo">
+                            1 строка = 1 год (52 недели). Наведите на квадрат.
+                        </div>
+                        <div class="flex items-center gap-5 font-mono text-[11px] text-muted shrink-0">
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-ink inline-block"></span> Прожито</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-accent inline-block"></span> Сейчас</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 bg-[#e6e3dc] inline-block"></span> Впереди</span>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto pb-1">
+                        <div id="weeksGrid" class="weeks-grid min-w-[320px]"></div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+    </main>
+
+    <!-- Минималистичный футер -->
+    <footer class="border-t border-line px-4 sm:px-8 py-6 mt-auto">
+        <div class="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 font-mono text-xs text-muted">
+            <span>vloa.ru</span>
+            <a href="https://t.me/lyfdya" target="_blank" rel="noopener noreferrer" class="text-ink hover:text-accent underline underline-offset-4 transition-colors">
+                Связаться с владельцем
+            </a>
+            <span>&copy; <span id="year"></span></span>
+        </div>
+    </footer>
+
+    <!-- Тихое уведомление -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 bg-ink text-paper font-mono text-xs opacity-0 pointer-events-none translate-y-2 transition-all duration-200">
+        <span id="toastText">Скопировано</span>
+    </div>
+
+    <script>
+        document.getElementById('year').textContent = new Date().getFullYear();
+
+        const dateInput = document.getElementById('birthDate');
+        const today = new Date();
+        dateInput.max = today.toISOString().split('T')[0];
+
+        const savedDate = localStorage.getItem('vloa_birthdate');
+        if (savedDate) dateInput.value = savedDate;
+
+        const TOTAL_YEARS = 90;
+        const WEEKS_PER_YEAR = 52;
+        const TOTAL_WEEKS = TOTAL_YEARS * WEEKS_PER_YEAR;
+        let lastStatsText = '';
+        let lastPosterData = null;
+        function formatNumber(num) {
+            return Math.floor(num).toLocaleString('ru-RU');
+        }
+
+        function getLifeSeason(age) {
+            if (age < 12) return { name: 'Детство', quote: 'Время, когда каждый день кажется длинным и полным открытий.' };
+            if (age < 25) return { name: 'Юность', quote: 'Самое подходящее время ошибаться, искать своё и не бояться менять маршрут.' };
+            if (age < 40) return { name: 'Расцвет', quote: 'Взгляд уже ясный, а сил ещё много. Хороший момент, чтобы делать важное.' };
+            if (age < 60) return { name: 'Зрелость', quote: 'Меньше шума, больше смысла. Время собирать то, что было посеяно.' };
+            return { name: 'Мудрость', quote: 'Ценность каждой обычной недели становится особенно заметной.' };
+        }
+
+        function calculateLife() {
+            const val = dateInput.value;
+            if (!val) {
+                showToast('Выберите дату рождения');
+                return;
+            }
+
+            const birth = new Date(val + 'T00:00:00');
+            const now = new Date();
+
+            if (birth > now) {
+                showToast('Дата не может быть в будущем');
+                return;
+            }
+
+            localStorage.setItem('vloa_birthdate', val);
+
+            const diffMs = now - birth;
+            const diffDays = diffMs / (1000 * 60 * 60 * 24);
+            const diffWeeks = Math.floor(diffDays / 7);
+            const diffMinutes = diffMs / (1000 * 60);
+            const ageYears = Math.floor(diffDays / 365.25);
+
+            const percent = Math.min(100, (diffWeeks / TOTAL_WEEKS) * 100).toFixed(1);
+            const sleepYears = (diffDays / 365.25 / 3).toFixed(1);
+            const blinks = (diffMinutes * (16 / 24)) * 15;
+            const heartbeats = diffMinutes * 70;
+
+            const nextJubileeAge = Math.ceil((ageYears + 0.01) / 5) * 5;
+            const nextJubileeDate = new Date(birth);
+            nextJubileeDate.setFullYear(birth.getFullYear() + nextJubileeAge);
+            const daysToJubilee = Math.max(0, Math.ceil((nextJubileeDate - now) / (1000 * 60 * 60 * 24)));
+
+            const season = getLifeSeason(ageYears);
+
+            document.getElementById('seasonBadge').textContent = season.name;
+            document.getElementById('ageHeadline').textContent = `${ageYears} ${pluralYears(ageYears)}`;
+            document.getElementById('ageSubline').textContent = `Прожито ${formatNumber(diffWeeks)} недель из ${formatNumber(TOTAL_WEEKS)}`;
+
+            document.getElementById('statWeeks').textContent = formatNumber(diffWeeks);
+            document.getElementById('statPercent').textContent = `недель · ${percent}%`;
+            document.getElementById('statSleep').textContent = sleepYears;
+            document.getElementById('statBlinks').textContent = formatCompact(blinks);
+            document.getElementById('statJubilee').textContent = formatNumber(daysToJubilee);
+            document.getElementById('statJubileeLabel').textContent = `дней до ${nextJubileeAge} лет`;
+            document.getElementById('statHeart').textContent = formatNumber(heartbeats);
+            document.getElementById('lifeQuote').textContent = `«${season.quote}»`;
+
+            lastStatsText = `vloa.ru — моя жизнь в неделях\nВозраст: ${ageYears} ${pluralYears(ageYears)}\nПрожито: ${formatNumber(diffWeeks)} из ${formatNumber(TOTAL_WEEKS)} (${percent}%)\nВо сне: ~${sleepYears} лет\nДо ${nextJubileeAge} лет: ${formatNumber(daysToJubilee)} дней`;
+
+            lastPosterData = {
+                season: season.name.toUpperCase(),
+                ageText: `${ageYears} ${pluralYears(ageYears)}`,
+                livedWeeks: diffWeeks,
+                percent,
+                sleepYears,
+                blinks: formatCompact(blinks),
+                daysToJubilee: formatNumber(daysToJubilee),
+                nextJubileeAge,
+                quote: season.quote
+            };
+
+            renderGrid(diffWeeks);
+
+            document.getElementById('introSection').classList.add('hidden');
+            document.getElementById('resultSection').classList.remove('hidden');
+            document.getElementById('shareBtn').classList.remove('hidden');
+            document.getElementById('downloadImgBtn').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function renderGrid(livedWeeks) {
+            const grid = document.getElementById('weeksGrid');
+            const hoverInfo = document.getElementById('weekHoverInfo');
+            const fragment = document.createDocumentFragment();
+
+            for (let i = 0; i < TOTAL_WEEKS; i++) {
+                const dot = document.createElement('div');
+                dot.className = 'week-dot';
+
+                if (i < livedWeeks) {
+                    dot.style.backgroundColor = '#161614';
+                } else if (i === livedWeeks) {
+                    dot.style.backgroundColor = '#c84b31';
+                } else {
+                    dot.style.backgroundColor = '#e6e3dc';
+                }
+
+                const yearNum = Math.floor(i / WEEKS_PER_YEAR);
+                const weekNum = (i % WEEKS_PER_YEAR) + 1;
+
+                dot.addEventListener('mouseenter', () => {
+                    const status = i < livedWeeks ? 'прожита' : (i === livedWeeks ? 'текущая' : 'впереди');
+                    hoverInfo.textContent = `Год ${yearNum}, неделя ${weekNum} (№ ${i + 1}) — ${status}`;
+                });
+
+                fragment.appendChild(dot);
+            }
+
+            grid.innerHTML = '';
+            grid.appendChild(fragment);
+        }
+
+        function resetView() {
+            document.getElementById('resultSection').classList.add('hidden');
+            document.getElementById('shareBtn').classList.add('hidden');
+            document.getElementById('downloadImgBtn').classList.add('hidden');
+            document.getElementById('introSection').classList.remove('hidden');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function downloadPoster() {
+            if (!lastPosterData) return;
+            const d = lastPosterData;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 1080;
+            canvas.height = 1350;
+            const ctx = canvas.getContext('2d');
+
+            // Фон — тёплая бумага
+            ctx.fillStyle = '#f4f2ee';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const pad = 72;
+
+            // Шапка
+            ctx.fillStyle = '#161614';
+            ctx.font = '500 24px "IBM Plex Mono", monospace';
+            ctx.fillText('vloa.ru', pad, 86);
+
+            ctx.fillStyle = '#6b6a65';
+            ctx.textAlign = 'right';
+            ctx.fillText('90 ЛЕТ / 4 680 НЕДЕЛЬ', canvas.width - pad, 86);
+            ctx.textAlign = 'left';
+
+            ctx.strokeStyle = '#dedbd4';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(pad, 118);
+            ctx.lineTo(canvas.width - pad, 118);
+            ctx.stroke();
+
+            // Сезон и возраст
+            ctx.fillStyle = '#c84b31';
+            ctx.font = '500 20px "IBM Plex Mono", monospace';
+            ctx.fillText(d.season, pad, 178);
+
+            ctx.fillStyle = '#161614';
+            ctx.font = '600 84px "Inter", sans-serif';
+            ctx.fillText(d.ageText, pad, 266);
+
+            ctx.fillStyle = '#6b6a65';
+            ctx.font = '400 22px "IBM Plex Mono", monospace';
+            ctx.fillText(`Прожито ${formatNumber(d.livedWeeks)} недель из ${formatNumber(TOTAL_WEEKS)} (${d.percent}%)`, pad, 314);
+
+            // Карточка сетки
+            const cardX = pad;
+            const cardY = 360;
+            const cardW = canvas.width - pad * 2;
+            const cardH = 650;
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(cardX, cardY, cardW, cardH);
+            ctx.strokeStyle = '#dedbd4';
+            ctx.strokeRect(cardX, cardY, cardW, cardH);
+
+            // Сетка 52 x 90
+            const gridPadX = 56;
+            const gridPadY = 44;
+            const cols = 52;
+            const rows = 90;
+            const gap = 3;
+            const availW = cardW - gridPadX * 2;
+            const availH = cardH - gridPadY * 2;
+            const cellSize = Math.min((availW - gap * (cols - 1)) / cols, (availH - gap * (rows - 1)) / rows);
+            const gridW = cols * cellSize + (cols - 1) * gap;
+            const startX = cardX + (cardW - gridW) / 2;
+            const startY = cardY + gridPadY;
+
+            for (let i = 0; i < TOTAL_WEEKS; i++) {
+                const c = i % cols;
+                const r = Math.floor(i / cols);
+                const x = startX + c * (cellSize + gap);
+                const y = startY + r * (cellSize + gap);
+
+                if (i < d.livedWeeks) {
+                    ctx.fillStyle = '#161614';
+                } else if (i === d.livedWeeks) {
+                    ctx.fillStyle = '#c84b31';
+                } else {
+                    ctx.fillStyle = '#e6e3dc';
+                }
+                ctx.fillRect(x, y, cellSize, cellSize);
+            }
+
+            // Нижняя статистика
+            const statY = 1090;
+            const colW = (canvas.width - pad * 2) / 3;
+            const stats = [
+                { label: 'ВО СНЕ', value: `${d.sleepYears} лет` },
+                { label: 'МОРГНУЛ(А)', value: d.blinks },
+                { label: `ДО ${d.nextJubileeAge} ЛЕТ`, value: `${d.daysToJubilee} дн.` }
+            ];
+
+            stats.forEach((item, idx) => {
+                const sx = pad + idx * colW;
+                ctx.fillStyle = '#6b6a65';
+                ctx.font = '400 18px "IBM Plex Mono", monospace';
+                ctx.fillText(item.label, sx, statY);
+
+                ctx.fillStyle = '#161614';
+                ctx.font = '600 42px "Inter", sans-serif';
+                ctx.fillText(item.value, sx, statY + 52);
+            });
+
+            // Подпись снизу
+            ctx.strokeStyle = '#dedbd4';
+            ctx.beginPath();
+            ctx.moveTo(pad, 1230);
+            ctx.lineTo(canvas.width - pad, 1230);
+            ctx.stroke();
+
+            ctx.fillStyle = '#6b6a65';
+            ctx.font = '400 20px "IBM Plex Mono", monospace';
+            ctx.fillText('Построй свою сетку на vloa.ru', pad, 1280);
+
+            // Скачивание
+            const link = document.createElement('a');
+            link.download = 'vloa-life-in-weeks.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('Картинка сохранена');
+        }
+
+        function copyStats() {
+            if (!lastStatsText) return;
+            const textarea = document.createElement('textarea');
+            textarea.value = lastStatsText;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('Скопировано в буфер обмена');
+            } catch (err) {
+                showToast('Не удалось скопировать');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function formatCompact(num) {
+            if (num >= 1e9) return (num / 1e9).toFixed(1) + ' млрд';
+            if (num >= 1e6) return (num / 1e6).toFixed(1) + ' млн';
+            return formatNumber(num);
+        }
+
+        function pluralYears(n) {
+            const mod10 = n % 10;
+            const mod100 = n % 100;
+            if (mod10 === 1 && mod100 !== 11) return 'год';
+            if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'года';
+            return 'лет';
+        }
+
+        let toastTimeout;
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            t.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+            t.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                t.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+                t.classList.remove('opacity-100', 'translate-y-0');
+            }, 2500);
+        }
+    </script>
+</body>
+</html>
